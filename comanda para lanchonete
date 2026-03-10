@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Multi-Comandas</title>
+    <style>
+        :root { --primary: #4a90e2; --success: #27ae60; --danger: #e74c3c; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; display: flex; height: 100vh; margin: 0; }
+        
+        /* Lateral: Lista de Clientes */
+        .sidebar { width: 250px; background: #fff; border-right: 1px solid #ddd; padding: 20px; overflow-y: auto; }
+        .sidebar h3 { font-size: 1.1em; color: #555; }
+        .btn-novo { width: 100%; padding: 10px; background: var(--primary); color: white; border: none; border-radius: 5px; cursor: pointer; margin-bottom: 20px; }
+        .cliente-item { padding: 10px; border-bottom: 1px solid #eee; cursor: pointer; transition: 0.2s; }
+        .cliente-item:hover { background: #f9f9f9; }
+        .cliente-item.ativo { border-left: 4px solid var(--primary); background: #eef6ff; font-weight: bold; }
+
+        /* Centro: Detalhes da Comanda */
+        .main-content { flex: 1; padding: 40px; display: flex; justify-content: center; }
+        .card { background: white; width: 100%; max-width: 500px; padding: 30px; border-radius: 10px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); height: fit-content; }
+        
+        .input-group { margin-bottom: 15px; }
+        select, input { width: 100%; padding: 10px; margin-top: 5px; border: 1px solid #ddd; border-radius: 5px; }
+        
+        .btn-add { background: var(--success); color: white; border: none; width: 100%; padding: 12px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        
+        .lista-itens { margin-top: 20px; border-top: 1px solid #eee; padding-top: 10px; }
+        .item-linha { display: flex; justify-content: space-between; padding: 5px 0; color: #666; }
+        .total-container { margin-top: 20px; font-size: 1.5em; font-weight: bold; text-align: right; color: var(--danger); }
+        .empty-state { text-align: center; color: #aaa; margin-top: 50px; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <button class="btn-novo" onclick="novoCliente()">+ Novo Cliente</button>
+    <h3>Clientes Ativos</h3>
+    <div id="listaClientesAtivos"></div>
+</div>
+
+<div class="main-content">
+    <div id="detalheComanda" class="card" style="display: none;">
+        <h2 id="tituloCliente">Cliente</h2>
+        
+        <div class="input-group">
+            <label>Adicionar Produto:</label>
+            <select id="produtoSelect">
+                <option value="18.00">heineken - R$ 18,00</option>
+                <option value="27.00">Batata Frita s - R$ 27,00</option>
+                <option value="5.00">Refrigerante 2l - R$ 15,00</option>
+                <option value="14.00">amstel  - R$ 14,00</option>
+                <option value="16.00">original - R$ 16,00</option>
+                <option value="16.00">heisenban - R$ 16,00</option>
+                <option value="10.00">salgado - R$ 25,00</option>
+                <option value="45.00">frango - R$ 45,00</option>
+                <option value="25.00">Pizza Individual - R$ 25,00</option>
+                <option value="25.00">Pizza Individual - R$ 25,00</option>
+                <option value="25.00">Pizza Individual - R$ 25,00</option>
+                <option value="25.00">Pizza Individual - R$ 25,00</option>
+                <option value="25.00">Pizza Individual - R$ 25,00</option>
+                <option value="25.00">Pizza Individual - R$ 25,00</option>
+                <option value="25.00">Pizza Individual - R$ 25,00</option>
+                <option value="25.00">Pizza Individual - R$ 25,00</option>
+                <option value="25.00">Pizza Individual - R$ 25,00</option>
+                <option value="25.00">Pizza Individual - R$ 25,00</option>
+
+            </select>
+        </div>
+
+        <button class="btn-add" onclick="adicionarAoPedido()">Adicionar à Conta</button>
+
+        <div class="lista-itens" id="itensConsumidos"></div>
+        
+        <div class="total-container">
+            Total: R$ <span id="valorTotal">0,00</span>
+        </div>
+        
+        <button class="btn-novo" style="background:#666; margin-top: 20px;" onclick="fecharConta()">Finalizar e Remover Cliente</button>
+    </div>
+
+    <div id="msgInicial" class="empty-state">
+        <h2>Selecione ou adicione um cliente para começar.</h2>
+    </div>
+</div>
+
+<script>
+    // Banco de dados temporário (na memória)
+    let comandas = {}; 
+    let clienteAtual = null;
+
+    function novoCliente() {
+        const nome = prompt("Digite o nome do cliente:");
+        if (!nome) return;
+
+        if (comandas[nome]) {
+            alert("Este cliente já possui uma comanda aberta!");
+            return;
+        }
+
+        // Cria o objeto do cliente
+        comandas[nome] = {
+            itens: [],
+            total: 0
+        };
+
+        renderizarListaClientes();
+        abrirComanda(nome);
+    }
+
+    function renderizarListaClientes() {
+        const container = document.getElementById('listaClientesAtivos');
+        container.innerHTML = "";
+
+        for (let nome in comandas) {
+            const div = document.createElement('div');
+            div.className = `cliente-item ${clienteAtual === nome ? 'ativo' : ''}`;
+            div.innerText = nome;
+            div.onclick = () => abrirComanda(nome);
+            container.appendChild(div);
+        }
+    }
+
+    function abrirComanda(nome) {
+        clienteAtual = nome;
+        document.getElementById('msgInicial').style.display = 'none';
+        document.getElementById('detalheComanda').style.display = 'block';
+        document.getElementById('tituloCliente').innerText = `Comanda: ${nome}`;
+        
+        atualizarResumo();
+        renderizarListaClientes();
+    }
+
+    function adicionarAoPedido() {
+        if (!clienteAtual) return;
+
+        const select = document.getElementById('produtoSelect');
+        const nomeProduto = select.options[select.selectedIndex].text;
+        const preco = parseFloat(select.value);
+
+        // Salva no objeto do cliente atual
+        comandas[clienteAtual].itens.push({ nome: nomeProduto, preco: preco });
+        comandas[clienteAtual].total += preco;
+
+        atualizarResumo();
+    }
+
+    function atualizarResumo() {
+        const dados = comandas[clienteAtual];
+        const containerItens = document.getElementById('itensConsumidos');
+        containerItens.innerHTML = "";
+
+        dados.itens.forEach(item => {
+            const linha = document.createElement('div');
+            linha.className = 'item-linha';
+            linha.innerHTML = `<span>${item.nome}</span> <span>R$ ${item.preco.toFixed(2)}</span>`;
+            containerItens.appendChild(linha);
+        });
+
+        document.getElementById('valorTotal').innerText = dados.total.toFixed(2).replace('.', ',');
+    }
+
+    function fecharConta() {
+        if (confirm(`Deseja fechar a conta de ${clienteAtual}?`)) {
+            delete comandas[clienteAtual];
+            clienteAtual = null;
+            document.getElementById('detalheComanda').style.display = 'none';
+            document.getElementById('msgInicial').style.display = 'block';
+            renderizarListaClientes();
+        }
+    }
+</script>
+
+</body>
+</html>
